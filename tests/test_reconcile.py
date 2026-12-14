@@ -161,6 +161,18 @@ def test_normalize_rejects_invalid_quantity() -> None:
         normalize_spec({"image": "nginx", "resources": {"requests": {"cpu": "abc"}}})
 
 
+@pytest.mark.parametrize("quantity", ["nan", "inf", "-infMi", "1_000Mi", " 128Mi", "128 Mi"])
+def test_normalize_rejects_non_numeric_quantity(quantity: str) -> None:
+    with pytest.raises(ValueError, match="not a valid quantity"):
+        normalize_spec({"image": "nginx", "resources": {"limits": {"memory": quantity}}})
+
+
+@pytest.mark.parametrize("quantity", ["128Mi", "1.5Gi", "0.5", "1e3", ".5G"])
+def test_normalize_accepts_plain_quantities(quantity: str) -> None:
+    spec = normalize_spec({"image": "nginx", "resources": {"limits": {"memory": quantity}}})
+    assert spec.resources.memory_limit == quantity
+
+
 def test_normalize_rejects_negative_quantity() -> None:
     with pytest.raises(ValueError, match="non-negative"):
         normalize_spec({"image": "nginx", "resources": {"limits": {"memory": "-5Mi"}}})

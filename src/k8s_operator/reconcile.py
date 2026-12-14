@@ -25,6 +25,7 @@ Alongside the reconcile loop this module also exposes two more pure helpers:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -43,6 +44,9 @@ FINALIZER = "apps.viprasol.com/webapp-cleanup"
 #: Recognised Kubernetes resource quantity suffixes for CPU and memory.
 _CPU_SUFFIXES = ("m",)
 _MEM_SUFFIXES = ("Ki", "Mi", "Gi", "Ti", "Pi", "Ei", "K", "M", "G", "T", "P", "E", "k")
+#: Numeric part of a quantity: a plain decimal with an optional exponent. Unlike
+#: ``float()``, this rejects ``nan``, ``inf``, underscores and whitespace.
+_QUANTITY_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
 
 
 class ActionKind(str, Enum):
@@ -277,11 +281,9 @@ def _validate_quantity(value: Any, field_name: str, suffixes: tuple[str, ...]) -
         if body.endswith(suffix):
             body = body[: -len(suffix)]
             break
-    try:
-        number = float(body)
-    except ValueError as exc:
-        raise ValueError(f"spec.resources.{field_name} {value!r} is not a valid quantity") from exc
-    if number < 0:
+    if not _QUANTITY_NUMBER.fullmatch(body):
+        raise ValueError(f"spec.resources.{field_name} {value!r} is not a valid quantity")
+    if float(body) < 0:
         raise ValueError(f"spec.resources.{field_name} must be non-negative")
     return value
 
